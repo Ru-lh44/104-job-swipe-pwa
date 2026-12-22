@@ -1,0 +1,18 @@
+{
+  "name": "104 職缺滑卡瀏覽工具",
+  "short_name": "104 職缺",
+  "description": "手機優先的 104 職缺左右滑卡瀏覽、去重收藏與 Gmail 匯出工具",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#f5f4f0",
+  "theme_color": "#f5f4f0",
+  "orientation": "portrait",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

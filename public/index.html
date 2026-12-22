@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#F5F4F0" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="104 職缺" />
+  <title>104 職缺</title>
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="./icon.svg" />
+  <link rel="apple-touch-icon" href="./icon.svg" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- 頂部列 -->
+    <header class="app-header">
+      <div class="header-left">
+        <span class="brand-mark" aria-hidden="true">104</span>
+        <h1 class="app-title" id="headerTitle">待審職缺</h1>
+      </div>
+      <div class="header-right">
+        <span class="mode-tag" id="modeBadge" title="目前資料來源">展示中</span>
+        <button class="icon-btn" id="btnRefresh" type="button" aria-label="重新整理" title="重新整理">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 12a9 9 0 1 1-2.64-6.36" />
+            <polyline points="21 3 21 9 15 9" />
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- 離線佇列提醒條 -->
+    <div class="status-banner hidden" id="syncBanner" role="status">
+      <span id="syncBannerText"></span>
+      <button class="text-btn" id="btnRetryQueue" type="button">重試</button>
+    </div>
+
+    <!-- 主視圖 -->
+    <main class="app-main">
+      <!-- 分頁 1：探索（滑卡） -->
+      <section class="tab-view active" id="view-explore" aria-label="待審職缺">
+        <div class="explore-meta">
+          <span class="meta-strong" id="remainingLabel">0 筆待審</span>
+          <span id="sessionStats">收藏 0 / 略過 0</span>
+        </div>
+
+        <div class="card-stage" id="cardStage">
+          <!-- 卡片由 JS 動態渲染 -->
+        </div>
+
+        <div class="action-bar" id="actionBar">
+          <button class="action-btn minor" id="btnUndo" type="button" aria-label="復原上一張" title="復原上一張" disabled>
+            <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="9 14 4 9 9 4" />
+              <path d="M20 20v-7a4 4 0 0 0-4-4H4" />
+            </svg>
+            <span>復原</span>
+          </button>
+
+          <button class="action-btn major skip" id="btnSkip" type="button" aria-label="略過" title="左滑略過">
+            <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round">
+              <line x1="18" y1="6" x2="6" y2="18" />
+              <line x1="6" y1="6" x2="18" y2="18" />
+            </svg>
+          </button>
+
+          <button class="action-btn major save" id="btnSave" type="button" aria-label="收藏" title="右滑收藏">
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="20 6 9 17 4 12" />
+            </svg>
+          </button>
+
+          <button class="action-btn minor" id="btnOpen" type="button" aria-label="開啟 104 原始網頁" title="開啟 104 原始網頁">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
+              <polyline points="15 3 21 3 21 9" />
+              <line x1="10" y1="14" x2="21" y2="3" />
+            </svg>
+            <span>原頁</span>
+          </button>
+        </div>
+      </section>
+
+      <!-- 分頁 2：已收藏 -->
+      <section class="tab-view" id="view-saved" aria-label="已收藏清單">
+        <div class="list-toolbar">
+          <div class="segmented" role="tablist">
+            <button class="seg-btn active" data-saved-filter="unemailed" type="button">尚未寄出</button>
+            <button class="seg-btn" data-saved-filter="all" type="button">全部</button>
+          </div>
+          <button class="primary-btn compact" id="btnOpenExportModal" type="button">寄到 Gmail</button>
+        </div>
+        <div class="job-list" id="savedList"></div>
+      </section>
+
+      <!-- 分頁 3：已略過 -->
+      <section class="tab-view" id="view-skipped" aria-label="已略過紀錄">
+        <div class="list-toolbar">
+          <input class="input search-input" id="skippedFilterInput" type="search" placeholder="搜尋職缺或公司名稱" autocomplete="off" />
+        </div>
+        <div class="job-list" id="skippedList"></div>
+      </section>
+
+      <!-- 分頁 4：搜尋設定 -->
+      <section class="tab-view" id="view-settings" aria-label="搜尋與設定">
+        <div class="group-label">104 搜尋條件</div>
+        <div class="panel">
+          <form id="searchForm" class="form-grid">
+            <label class="field full">
+              <span>預設名稱</span>
+              <input class="input" id="cfgName" type="text" placeholder="例：前端工程師 - 雙北" />
+            </label>
+            <label class="field full">
+              <span>關鍵字</span>
+              <input class="input" id="cfgKeyword" type="text" placeholder="React、產品經理、UI 設計..." required />
+            </label>
+            <label class="field">
+              <span>地區</span>
+              <select class="input" id="cfgArea">
+                <option value="">不拘</option>
+                <option value="6001001000">台北市</option>
+                <option value="6001002000">新北市</option>
+                <option value="6001001000,6001002000">雙北地區</option>
+                <option value="6001005000">桃園市</option>
+                <option value="6001006000">新竹縣市</option>
+                <option value="6001008000">台中市</option>
+                <option value="6001014000">台南市</option>
+                <option value="6001016000">高雄市</option>
+              </select>
+            </label>
+            <label class="field">
+              <span>經歷</span>
+              <select class="input" id="cfgExp">
+                <option value="">不拘</option>
+                <option value="1">1 年以下</option>
+                <option value="1,3">1–3 年</option>
+                <option value="3,5">3–5 年</option>
+                <option value="5,10">5–10 年</option>
+                <option value="10">10 年以上</option>
+              </select>
+            </label>
+            <label class="field">
+              <span>月薪下限</span>
+              <select class="input" id="cfgSalary">
+                <option value="">不拘</option>
+                <option value="40000-">40,000+</option>
+                <option value="50000-">50,000+</option>
+                <option value="60000-">60,000+</option>
+                <option value="80000-">80,000+</option>
+                <option value="100000-">100,000+</option>
+              </select>
+            </label>
+            <label class="field">
+              <span>更新日期</span>
+              <select class="input" id="cfgUpdateDays">
+                <option value="">不拘</option>
+                <option value="0">本日最新</option>
+                <option value="3">3 日內</option>
+                <option value="7">1 週內</option>
+                <option value="14">2 週內</option>
+                <option value="30">1 個月內</option>
+              </select>
+            </label>
+            <label class="field full">
+              <span>排序</span>
+              <select class="input" id="cfgSortBy">
+                <option value="15">符合度</option>
+                <option value="16">日期最新</option>
+                <option value="13">薪資由高到低</option>
+                <option value="1">經歷由少到多</option>
+              </select>
+            </label>
+            <div class="form-actions full">
+              <button class="secondary-btn" id="btnSaveConfig" type="button">儲存預設</button>
+              <button class="primary-btn" id="btnStartFetch" type="submit">更新職缺</button>
+            </div>
+          </form>
+
+          <div class="fetch-progress hidden" id="fetchProgress">
+            <div class="progress-row">
+              <span id="fetchStatusText">準備中...</span>
+              <button class="danger-link" id="btnStopFetch" type="button">停止</button>
+            </div>
+            <div class="progress-bar"><div class="progress-fill" id="fetchProgressFill"></div></div>
+            <div class="progress-meta" id="fetchMetaText">已掃描 0 頁 · 新增 0 · 重複 0</div>
+          </div>
+
+          <div class="saved-configs" id="savedConfigsContainer"></div>
+        </div>
+        <p class="section-caption">手動觸發分頁抓取，僅取列表頁資訊，不設筆數上限。</p>
+
+        <div class="group-label">Gmail 與 Google 試算表連線</div>
+        <div class="panel">
+          <div class="form-grid">
+            <label class="field full">
+              <span>收件信箱</span>
+              <input class="input" id="settingEmail" type="email" placeholder="you@gmail.com" />
+            </label>
+            <label class="field full">
+              <span>Apps Script Web App URL</span>
+              <input class="input" id="settingApiUrl" type="url" placeholder="https://script.google.com/macros/s/.../exec" />
+            </label>
+            <label class="field full">
+              <span>存取金鑰（API_TOKEN）</span>
+              <input class="input" id="settingApiToken" type="password" placeholder="選填，與指令碼屬性相同" autocomplete="off" />
+            </label>
+            <div class="form-actions full">
+              <button class="secondary-btn" id="btnResetDemo" type="button">重載展示資料</button>
+              <button class="primary-btn" id="btnSaveSettings" type="button">儲存設定</button>
+            </div>
+          </div>
+        </div>
+        <p class="section-caption">未填寫 Web App URL 時會以本機展示模式運作，可直接測試滑卡、復原與寄信預覽。</p>
+
+        <div class="group-label">寄信紀錄</div>
+        <div class="panel flush">
+          <div id="exportLogsList" class="logs-list"></div>
+        </div>
+      </section>
+    </main>
+
+    <!-- 底部導覽 -->
+    <nav class="bottom-nav" aria-label="主導覽">
+      <button class="nav-item active" data-tab="explore" type="button">
+        <span class="nav-icon">
+          <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="4" y="3" width="16" height="18" rx="2.5" />
+            <line x1="8" y1="9" x2="16" y2="9" />
+            <line x1="8" y1="13" x2="13" y2="13" />
+          </svg>
+          <span class="badge hidden" id="badgePending">0</span>
+        </span>
+        <span class="nav-label">待審</span>
+      </button>
+      <button class="nav-item" data-tab="saved" type="button">
+        <span class="nav-icon">
+          <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z" />
+          </svg>
+          <span class="badge save hidden" id="badgeSaved">0</span>
+        </span>
+        <span class="nav-label">已收藏</span>
+      </button>
+      <button class="nav-item" data-tab="skipped" type="button">
+        <span class="nav-icon">
+          <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="9" />
+            <line x1="9.5" y1="9.5" x2="14.5" y2="14.5" />
+            <line x1="14.5" y1="9.5" x2="9.5" y2="14.5" />
+          </svg>
+        </span>
+        <span class="nav-label">已略過</span>
+      </button>
+      <button class="nav-item" data-tab="settings" type="button">
+        <span class="nav-icon">
+          <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="4" y1="7" x2="20" y2="7" />
+            <line x1="4" y1="12" x2="20" y2="12" />
+            <line x1="4" y1="17" x2="20" y2="17" />
+            <circle cx="9" cy="7" r="2" fill="#F5F4F0" />
+            <circle cx="15" cy="12" r="2" fill="#F5F4F0" />
+            <circle cx="10" cy="17" r="2" fill="#F5F4F0" />
+          </svg>
+        </span>
+        <span class="nav-label">設定</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- 匯出 Gmail 確認彈窗 -->
+  <div class="modal-backdrop hidden" id="exportModal" role="dialog" aria-modal="true" aria-labelledby="exportModalTitle">
+    <div class="modal-card">
+      <h3 id="exportModalTitle">寄送收藏職缺至 Gmail</h3>
+      <div class="modal-body" id="exportModalBody"></div>
+      <div class="modal-actions">
+        <button class="secondary-btn" id="btnCancelExport" type="button">取消</button>
+        <button class="primary-btn" id="btnConfirmExport" type="button">確認寄出</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div class="toast hidden" id="toast" role="status" aria-live="polite"></div>
+
+  <script src="./app.js"></script>
+</body>
+</html>
